@@ -1596,13 +1596,17 @@ const DeluxeCart = () => {
     shippingInfo.country && 
     shippingInfo.state
   );
-  const canProceedToConfirmation = Boolean(
+  /*const canProceedToConfirmation = Boolean(
     userId && 
     paymentInfo.method && 
     (paymentInfo.method !== 'gcash' || paymentInfo.gcashNumber) &&
     (paymentInfo.method !== 'bank' || (paymentInfo.bankName && paymentInfo.accountNumber && paymentInfo.accountName)) &&
     paymentInfo.termsAccepted
-  );
+  );*/
+  const canProceedToConfirmation = Boolean(
+    userId && 
+    paymentInfo.method && 
+    paymentInfo.termsAccepted);
   const canPlaceOrder = Boolean(
     userId && 
     shippingInfo.addressId && 
