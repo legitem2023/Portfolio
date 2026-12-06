@@ -1607,6 +1607,9 @@ const DeluxeCart = () => {
     userId && 
     paymentInfo.method && 
     paymentInfo.termsAccepted);
+  
+  console.log(canProceedToConfirmation,"<-yown");
+  
   const canPlaceOrder = Boolean(
     userId && 
     shippingInfo.addressId && 
