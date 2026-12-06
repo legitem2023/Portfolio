@@ -431,8 +431,13 @@ interface PaymentStageProps {
 }
 
 const PaymentStage = ({ paymentInfo, setPaymentInfo }: PaymentStageProps) => {
-  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('cod');
+//  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('cod');
 
+
+const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>(
+  (paymentInfo.method as PaymentMethod) || 'cod'
+);
+  
   const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setPaymentInfo({
       ...paymentInfo,
@@ -1300,7 +1305,7 @@ const DeluxeCart = () => {
     state: ''
   });
   const [paymentInfo, setPaymentInfo] = useState<PaymentInfo>({
-    method: '',
+    method: 'cod',
     gcashNumber: '',
     bankName: '',
     accountNumber: '',
