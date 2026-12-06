@@ -1142,7 +1142,7 @@ const OrderSummary = ({
                   : 'bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800'
               }`}
             >
-              Review Order
+              Review Order{canProceedToConfirmation}
             </button>
             <button
               onClick={onBackToShipping}
