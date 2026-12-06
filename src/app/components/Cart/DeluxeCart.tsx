@@ -48,7 +48,7 @@ type Coordinate = {
   lng: number;
 };
 
-type PaymentMethod = 'gcash' | 'bank' | 'cod';
+type PaymentMethod = 'cod';
 type CartStage = 'cart' | 'shipping' | 'payment' | 'confirmation' | 'completed';
 
 // Static shipping rates
