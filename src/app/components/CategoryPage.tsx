@@ -99,12 +99,6 @@ const SwiperComponent: React.FC<SwiperComponentProps> = ({
       autoplay={
         autoplay ? { delay: 3000, disableOnInteraction: false } : false
       }
-      breakpoints={{
-        320: { slidesPerView: 2, spaceBetween: 6 },
-        640: { slidesPerView: 3, spaceBetween: 8 },
-        768: { slidesPerView: 3, spaceBetween: 8 },
-        1024: { slidesPerView: 4, spaceBetween: 8 },
-      }}
       className={className}
     >
       {initialCategories.map((cat, index) => (
