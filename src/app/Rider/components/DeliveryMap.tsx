@@ -385,7 +385,7 @@ export default function DeliveryMap({
           destination: { lat: targetLocation.lat, lng: targetLocation.lng },
           travelMode: window.google.maps.TravelMode.DRIVING,
         },
-        (result, status) => {
+        (result:any, status:any) => {
           if (status === 'OK' && result) {
             directionsRenderer.setDirections(result);
             const route = result.routes[0];
