@@ -243,7 +243,7 @@ export default function DeliveryMap({
       return new Promise<{ lat: number; lng: number }>((resolve, reject) => {
         const geocoder = new window.google.maps.Geocoder();
         // REMOVED THE TYPE ANNOTATIONS ON results AND status - THIS FIXES THE BUILD ERROR
-        geocoder.geocode({ address }, (results, status) => {
+        geocoder.geocode({ address }, (results:any, status:any) => {
           if (status === 'OK' && results && results[0]) {
             const location = {
               lat: results[0].geometry.location.lat(),
