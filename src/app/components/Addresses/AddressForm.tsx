@@ -8,7 +8,7 @@ import {
   MapPin, X, AlertTriangle, CheckCircle, Loader2, 
   Home, Briefcase, CreditCard, Package, Navigation,
   User, Phone, Map, Building, Globe, CheckSquare, Info,
-  MapPinned, AlertCircle, Plus, LocateFixed, Pin
+  MapPinned, AlertCircle, Plus, LocateFixed, Pin, Search
 } from 'lucide-react';
 
 interface AddressFormProps {
@@ -66,13 +66,15 @@ export default function AddressForm({ userId, onSuccess, onCancel, onAddressUpda
   const [locationError, setLocationError] = useState<string | null>(null);
   const [locationStep, setLocationStep] = useState<'idle' | 'getting-location' | 'reverse-geocoding' | 'complete'>('idle');
 
-  // ===== DAGDAG: PIN LOCATION STATES =====
+  // ===== PIN LOCATION (MAP PICKER) STATES =====
   const [showMapPicker, setShowMapPicker] = useState(false);
   const [isMapLoading, setIsMapLoading] = useState(false);
   const [isPinGeocoding, setIsPinGeocoding] = useState(false);
   const mapRef = useRef<HTMLDivElement | null>(null);
   const googleMapRef = useRef<any>(null);
   const markerRef = useRef<any>(null);
+  const autocompleteRef = useRef<any>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const [createAddress, { loading, error }] = useMutation(CREATE_ADDRESS, {
     onError: (error) => {
@@ -209,18 +211,20 @@ export default function AddressForm({ userId, onSuccess, onCancel, onAddressUpda
   }, [getCurrentLocation, reverseGeocode]);
 
   // ============================================================
-  // DAGDAG: PIN LOCATION FUNCTIONS
+  // PIN LOCATION: Load Google Maps script (with places library)
   // ============================================================
   const loadGoogleMapsScript = useCallback((): Promise<void> => {
     return new Promise((resolve, reject) => {
       const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
       if (!apiKey) { reject(new Error('Google Maps API key is not configured.')); return; }
-      if (window.google && window.google.maps) { resolve(); return; }
+      if (window.google && window.google.maps && window.google.maps.places) { resolve(); return; }
 
       const existingScript = document.querySelector(`script[src*="maps.googleapis.com/maps/api/js"]`);
       if (existingScript) {
         const checkInterval = setInterval(() => {
-          if (window.google && window.google.maps) { clearInterval(checkInterval); resolve(); }
+          if (window.google && window.google.maps && window.google.maps.places) {
+            clearInterval(checkInterval); resolve();
+          }
         }, 100);
         setTimeout(() => { clearInterval(checkInterval); reject(new Error('Google Maps script timeout')); }, 10000);
         return;
@@ -236,6 +240,9 @@ export default function AddressForm({ userId, onSuccess, onCancel, onAddressUpda
     });
   }, []);
 
+  // ============================================================
+  // PIN LOCATION: Handle confirmed coordinates
+  // ============================================================
   const handlePinConfirm = useCallback(async (lat: number, lng: number, closeAfter: boolean = false) => {
     setIsPinGeocoding(true);
     setLocationError(null);
@@ -260,6 +267,9 @@ export default function AddressForm({ userId, onSuccess, onCancel, onAddressUpda
     }
   }, [reverseGeocode]);
 
+  // ============================================================
+  // PIN LOCATION: Initialize map + Places Autocomplete (SMART)
+  // ============================================================
   const initializeMap = useCallback(() => {
     if (!mapRef.current || !window.google?.maps) return;
 
@@ -299,6 +309,54 @@ export default function AddressForm({ userId, onSuccess, onCancel, onAddressUpda
       marker.setPosition({ lat, lng });
       await handlePinConfirm(lat, lng, false);
     });
+
+    // ============================================================
+    // PINAKA-MATALINONG SEARCH: Places Autocomplete + Session Token
+    // ============================================================
+    if (searchInputRef.current && window.google?.maps?.places) {
+      const places = window.google.maps.places;
+
+      // Session token = isang billing charge per session (tipid!)
+      const sessionToken = new places.AutocompleteSessionToken();
+
+      const autocomplete = new places.Autocomplete(
+        searchInputRef.current,
+        {
+          fields: ['formatted_address', 'geometry', 'name', 'address_components', 'place_id'],
+          // Priority sa Philippines
+          componentRestrictions: { country: 'ph' },
+          // Bias sa current map center (mas malapit = mas priority)
+          bounds: new window.google.maps.LatLngBounds(
+            { lat: defaultCenter.lat - 0.15, lng: defaultCenter.lng - 0.15 },
+            { lat: defaultCenter.lat + 0.15, lng: defaultCenter.lng + 0.15 }
+          ),
+          strictBounds: false,
+          sessionToken: sessionToken,
+          types: ['address'] // 'address' = eksaktong address; 'establishment' = landmarks
+        }
+      );
+
+      autocompleteRef.current = autocomplete;
+
+      autocomplete.addListener('place_changed', async () => {
+        const place = autocomplete.getPlace();
+        if (!place || !place.geometry || !place.geometry.location) {
+          setLocationError('Pumili ng valid na address mula sa suggestions.');
+          return;
+        }
+
+        const lat = place.geometry.location.lat();
+        const lng = place.geometry.location.lng();
+
+        // Move map + marker
+        map.setCenter({ lat, lng });
+        map.setZoom(17);
+        marker.setPosition({ lat, lng });
+
+        // Reverse geocode to fill address fields
+        await handlePinConfirm(lat, lng, false);
+      });
+    }
   }, [formData.lat, formData.lng, handlePinConfirm]);
 
   const handleOpenMapPicker = useCallback(async () => {
@@ -348,8 +406,12 @@ export default function AddressForm({ userId, onSuccess, onCancel, onAddressUpda
         if (googleMapRef.current && window.google?.maps?.event) {
           window.google.maps.event.clearInstanceListeners(googleMapRef.current);
         }
+        if (autocompleteRef.current && window.google?.maps?.event) {
+          window.google.maps.event.clearInstanceListeners(autocompleteRef.current);
+        }
         markerRef.current = null;
         googleMapRef.current = null;
+        autocompleteRef.current = null;
       }, 300);
       return () => clearTimeout(t);
     }
@@ -360,7 +422,6 @@ export default function AddressForm({ userId, onSuccess, onCancel, onAddressUpda
     else document.body.style.overflow = '';
     return () => { document.body.style.overflow = ''; };
   }, [showMapPicker]);
-  // ===== END DAGDAG =====
 
   const validateForm = useCallback((): boolean => {
     if (!formData.lat || !formData.lng) {
@@ -515,7 +576,6 @@ export default function AddressForm({ userId, onSuccess, onCancel, onAddressUpda
             </div>
           )}
 
-          {/* Location Buttons: GPS + Pin on Map (DAGDAG ang 2nd button) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 mb-4">
             <button
               type="button"
@@ -551,7 +611,6 @@ export default function AddressForm({ userId, onSuccess, onCancel, onAddressUpda
               )}
             </button>
 
-            {/* DAGDAG: PIN LOCATION BUTTON */}
             <button
               type="button"
               onClick={handleOpenMapPicker}
@@ -738,7 +797,7 @@ export default function AddressForm({ userId, onSuccess, onCancel, onAddressUpda
       </div>
 
       {/* ============================================================
-          DAGDAG: MAP PICKER MODAL (PIN LOCATION)
+          MAP PICKER MODAL (PIN LOCATION) + SMART SEARCH BOX
           ============================================================ */}
       {showMapPicker && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-4">
@@ -759,6 +818,42 @@ export default function AddressForm({ userId, onSuccess, onCancel, onAddressUpda
 
             {/* Modal Body */}
             <div className="p-3 sm:p-4 flex-1 overflow-hidden flex flex-col">
+              {/* ===== PINAKA-MATALINONG SEARCH BOX ===== */}
+              <div className="mb-3">
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                  Search address or place
+                </label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    placeholder="Hal. 123 Ayala Ave, Makati o Starbucks BGC"
+                    className="w-full pl-9 pr-10 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                  {/* Clear button */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (searchInputRef.current) {
+                        searchInputRef.current.value = '';
+                        searchInputRef.current.focus();
+                      }
+                    }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600"
+                    aria-label="Clear search"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <p className="text-[11px] text-gray-500 mt-1 flex items-center gap-1">
+                  <Info className="w-3 h-3" />
+                  Smart search: landmarks, streets, at establishments — pumili mula sa suggestions.
+                </p>
+              </div>
+
               <p className="text-xs sm:text-sm text-gray-600 mb-2 flex items-center gap-1">
                 <Info className="w-4 h-4 text-indigo-600" />
                 I-drag ang pin o i-click ang mapa para pumili ng eksaktong lokasyon.
